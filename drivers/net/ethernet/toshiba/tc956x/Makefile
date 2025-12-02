@@ -1,6 +1,3 @@
-ifeq ($(RELEASE_PACKAGE),1)
-EXTRA_CFLAGS+=-DRELEASE_PACKAGE
-endif
 LBITS := $(shell getconf LONG_BIT)
 ifeq ($(LBITS),64)
 CCFLAGS += -m64
@@ -11,35 +8,10 @@ endif
 
 EXTRA_CFLAGS+=-DTC956X
 
-ifeq ($(TC956X_PCIE_GEN3_SETTING),1)
-EXTRA_CFLAGS+=-DTC956X_PCIE_GEN3_SETTING
-endif
-
-ifeq ($(TC956X_LOAD_FW_HEADER),1)
-EXTRA_CFLAGS+=-DTC956X_LOAD_FW_HEADER
-endif
-
-ifeq ($(TC956X_IOCTL_REG_RD_WR_ENABLE),1)
-EXTRA_CFLAGS+=-DTC956X_IOCTL_REG_RD_WR_ENABLE
-endif
-
-ifeq ($(TC956X_MAGIC_PACKET_WOL_GPIO),1)
-EXTRA_CFLAGS+=-DTC956X_MAGIC_PACKET_WOL_GPIO
-endif
-
-ifeq ($(TC956X_MAGIC_PACKET_WOL_CONF),1)
-EXTRA_CFLAGS+=-DTC956X_MAGIC_PACKET_WOL_CONF
-endif
-
-ifeq ($(TC956X_DMA_OFFLOAD_ENABLE),1)
-EXTRA_CFLAGS+=-DTC956X_DMA_OFFLOAD_ENABLE
-DMA_OFFLOAD = 1
-endif
-
-ifeq ($(vf), 1)
+ifdef CONFIG_TC965X_SPIOV_VF
 EXTRA_CFLAGS+=-DTC956X_SRIOV_VF
 
-obj-m := tc956x_vf_pcie_eth.o
+obj-$(CONFIG_TC956X_NET) := tc956x_vf_pcie_eth.o
 tc956x_vf_pcie_eth-y := tc956xmac_main.o tc956xmac_ethtool.o \
 	      mmc_core.o tc956xmac_hwtstamp.o tc956xmac_ptp.o \
 	      hwif.o  tc956xmac_tc.o dwxgmac2_core.o \
@@ -47,12 +19,13 @@ tc956x_vf_pcie_eth-y := tc956xmac_main.o tc956xmac_ethtool.o \
 	      tc956x_vf_mbx_wrapper.o tc956x_msigen.o \
 	      tc956x_vf_rsc_mng.o tc956x_vf_mbx.o \
 	      tc956x_pcie_logstat.o
-	      
+
 else
 
 EXTRA_CFLAGS+=-DTC956X_SRIOV_PF
+pf = 1
 
-obj-m := tc956x_pcie_eth.o
+obj-$(CONFIG_TC956X_NET) := tc956x_pcie_eth.o
 tc956x_pcie_eth-y := tc956xmac_main.o tc956xmac_ethtool.o tc956xmac_mdio.o \
 	      mmc_core.o tc956xmac_hwtstamp.o tc956xmac_ptp.o tc956x_xpcs.o tc956x_pma.o \
 	      hwif.o  tc956xmac_tc.o dwxgmac2_core.o \
@@ -66,15 +39,15 @@ else ifeq ($(cpe), 1)
 EXTRA_CFLAGS+=-DTC956X_CPE_CONFIG
 else ifeq ($(port_bridge), 1)
 EXTRA_CFLAGS+=-DTC956X_ENABLE_MAC2MAC_BRIDGE
-else 
+else
 EXTRA_CFLAGS+=-DTC956X_AUTOMOTIVE_CONFIG
 endif
 
 ifeq ($(DMA_OFFLOAD), 1)
 	tc956x_pcie_eth-y += tc956x_ipa_intf.o
-endif	 
+endif
 
-ifeq ($(TC956XMAC_SELFTESTS), 1)
+ifdef CONFIG_TC956X_MAC_SELFTESTS
 	tc956x_pcie_eth-y += tc956xmac_selftests.o
 endif
 
@@ -82,17 +55,5 @@ endif
 tc956x_pcie_eth-y += tc956x_qcom.o tc956x_gpio.o
 
 endif
-ccflags-y := -Wmissing-prototypes
 
-# Allow KERNEL_SRC to be set externally (e.g. by Yocto/OE); fall back to
-# the running kernel's build tree for native development builds.
-KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
-
-modules:
-	$(MAKE) -C $(KERNEL_SRC) M=$(PWD) modules
-
-modules_install:
-	$(MAKE) -C $(KERNEL_SRC) M=$(PWD) modules_install
-
-clean:
-	$(MAKE) -C $(KERNEL_SRC) M=$(PWD) clean
+ccflags-y := $(EXTRA_CFLAGS) -Wmissing-prototypes
