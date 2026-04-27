@@ -575,6 +575,7 @@ config TC9564_PCI
 	depends on PCI_DYNAMIC_OF_NODES
 	depends on PCI_QUIRKS
 	imply COMMON_CLK_TC9564
+	imply TC9564_MSIGEN
 	default m
 	help
 	  This enables support for two PCI functions implemented by the
