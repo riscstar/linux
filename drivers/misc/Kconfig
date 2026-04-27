@@ -576,6 +576,7 @@ config TC9564_PCI
 	depends on PCI_QUIRKS
 	imply COMMON_CLK_TC9564
 	imply TC9564_MSIGEN
+	imply DWMAC_TC9564
 	default m
 	help
 	  This enables support for two PCI functions implemented by the
