@@ -28426,6 +28426,7 @@ M:	Alex Elder <elder@kernel.org>
 M:	Daniel Thompson <danielt@kernel.org>
 S:	Maintained
 F:	Documentation/devicetree/bindings/net/toshiba,tc9564-xgmac.yaml
+F:	drivers/net/ethernet/stmicro/stmmac/dwmac-tc9564.c
 
 TOSHIBA TC9564 MSIGEN DRIVER
 M:	Lorenzo Bianconi <lorenzo.bianconi@oss.qualcomm.com>
