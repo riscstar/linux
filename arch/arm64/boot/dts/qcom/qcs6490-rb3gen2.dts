@@ -1245,7 +1245,7 @@
 						};
 
 						tc9564_mtl_rx_emac1_setup: rx-queues-config {
-							snps,rx-queues-to-use = <4>;
+							snps,rx-queues-to-use = <5>;
 							snps,rx-sched-sp;
 							queue0 {
 								snps,dcb-algorithm;
@@ -1263,10 +1263,14 @@
 								snps,dcb-algorithm;
 								snps,map-to-dma-channel = <0x3>;
 							};
+							queue4 {
+								snps,dcb-algorithm;
+								snps,map-to-dma-channel = <0x4>;
+							};
 						};
 
 						tc9564_mtl_tx_emac1_setup: tx-queues-config {
-							snps,tx-queues-to-use = <4>;
+							snps,tx-queues-to-use = <5>;
 							snps,tx-sched-wrr;
 							queue0 {
 								snps,weight = <0x0c>;
@@ -1281,6 +1285,10 @@
 								snps,dcb-algorithm;
 							};
 							queue3 {
+								snps,weight = <0x0c>;
+								snps,dcb-algorithm;
+							};
+							queue4 {
 								snps,weight = <0x0c>;
 								snps,dcb-algorithm;
 							};
