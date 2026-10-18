@@ -121,6 +121,7 @@ properties:
         - starfive,jh7110-dwmac
         - tesla,fsd-ethqos
         - thead,th1520-gmac
+        - toshiba,tc9564-xgmac
         - ultrarisc,dp1000-gmac
 
   reg:
@@ -175,17 +176,25 @@ properties:
 
   resets:
     minItems: 1
-    items:
-      - description: GMAC stmmaceth reset
-      - description: AHB or OCP reset
+    maxItems: 3
 
   reset-names:
-    oneOf:
-      - items:
-          - enum: [stmmaceth, ahb]
-      - items:
-          - const: stmmaceth
-          - enum: [ahb, stmmaceth-ocp]
+    minItems: 1
+    maxItems: 3
+    items:
+      oneOf:
+        - description: GMAC stmmaceth reset
+          const: stmmaceth
+        - description: AHB reset
+          const: ahb
+        - description: OCP reset
+          const: stmmaceth-ocp
+        - description: MAC reset
+          const: mac
+        - description: PMA (Physical Medium Attachment) reset
+          const: pma
+        - description: XPCS reset
+          const: xpcs
 
   power-domains:
     minItems: 1
@@ -600,6 +609,7 @@ allOf:
                 - snps,dwxgmac
                 - snps,dwxgmac-2.10
                 - st,spear600-gmac
+                - toshiba,tc9564-xgmac
 
     then:
       properties:
