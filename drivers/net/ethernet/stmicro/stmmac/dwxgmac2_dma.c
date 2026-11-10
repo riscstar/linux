@@ -156,6 +156,11 @@ static void dwxgmac2_dma_rx_mode(struct stmmac_priv *priv, void __iomem *ioaddr,
 
 	value = u32_replace_bits(value, rqs, XGMAC_RQS);
 
+	if (priv->dev->features & NETIF_F_RXALL)
+		value |= XGMAC_FEP;
+	else
+		value &= ~XGMAC_FEP;
+
 	if ((fifosz >= 4096) && (qmode != MTL_QUEUE_AVB)) {
 		u32 flow = readl(ioaddr + XGMAC_MTL_RXQ_FLOW_CONTROL(channel));
 		unsigned int rfd, rfa;
@@ -190,6 +195,23 @@ static void dwxgmac2_dma_rx_mode(struct stmmac_priv *priv, void __iomem *ioaddr,
 	}
 
 	writel(value, ioaddr + XGMAC_MTL_RXQ_OPMODE(channel));
+}
+
+static void dwxgmac2_set_rx_all(void __iomem *ioaddr, u32 queues, bool en)
+{
+	u32 queue;
+
+	for (queue = 0; queue < queues; queue++) {
+		u32 reg = XGMAC_MTL_RXQ_OPMODE(queue);
+		u32 value = readl(ioaddr + reg);
+
+		if (en)
+			value |= XGMAC_FEP;
+		else
+			value &= ~XGMAC_FEP;
+
+		writel(value, ioaddr + reg);
+	}
 }
 
 static void dwxgmac2_dma_tx_mode(struct stmmac_priv *priv, void __iomem *ioaddr,
@@ -632,6 +654,7 @@ const struct stmmac_dma_ops dwxgmac210_dma_ops = {
 	.axi = dwxgmac2_dma_axi,
 	.dump_regs = dwxgmac2_dma_dump_regs,
 	.dma_rx_mode = dwxgmac2_dma_rx_mode,
+	.set_rx_all = dwxgmac2_set_rx_all,
 	.dma_tx_mode = dwxgmac2_dma_tx_mode,
 	.enable_dma_irq = dwxgmac2_enable_dma_irq,
 	.disable_dma_irq = dwxgmac2_disable_dma_irq,
@@ -663,6 +686,7 @@ const struct stmmac_dma_ops dwxgmac301_dma_ops = {
 	.axi = dwxgmac2_dma_axi,
 	.dump_regs = dwxgmac2_dma_dump_regs,
 	.dma_rx_mode = dwxgmac2_dma_rx_mode,
+	.set_rx_all = dwxgmac2_set_rx_all,
 	.dma_tx_mode = dwxgmac2_dma_tx_mode,
 	.enable_dma_irq = dwxgmac2_enable_dma_irq,
 	.disable_dma_irq = dwxgmac2_disable_dma_irq,

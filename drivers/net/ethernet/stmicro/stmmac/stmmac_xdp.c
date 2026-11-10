@@ -25,6 +25,9 @@ static int stmmac_xdp_enable_pool(struct stmmac_priv *priv,
 	if (frame_size < ETH_FRAME_LEN + VLAN_HLEN * 2)
 		return -EOPNOTSUPP;
 
+	if (priv->dev->features & NETIF_F_RXFCS)
+		return -EOPNOTSUPP;
+
 	err = xsk_pool_dma_map(pool, priv->device, STMMAC_RX_DMA_ATTR);
 	if (err) {
 		netdev_err(priv->dev, "Failed to map xsk pool\n");
@@ -108,6 +111,12 @@ int stmmac_xdp_set_prog(struct stmmac_priv *priv, struct bpf_prog *prog,
 	bool if_running;
 
 	if_running = netif_running(dev);
+
+	if (prog && (dev->features & NETIF_F_RXFCS)) {
+		NL_SET_ERR_MSG_MOD(extack,
+				   "RX-FCS is incompatible with XDP");
+		return -EOPNOTSUPP;
+	}
 
 	if (prog && dev->mtu > ETH_DATA_LEN) {
 		/* For now, the driver doesn't support XDP functionality with

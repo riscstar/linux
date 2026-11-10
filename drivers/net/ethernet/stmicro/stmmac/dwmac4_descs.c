@@ -68,13 +68,15 @@ static int dwmac4_wrback_get_tx_status(struct stmmac_extra_stats *x,
 }
 
 static int dwmac4_wrback_get_rx_status(struct stmmac_extra_stats *x,
-				       struct dma_desc *p)
+				       struct dma_desc *p, bool rx_all)
 {
 	u32 rdes1 = le32_to_cpu(p->des1);
 	u32 rdes2 = le32_to_cpu(p->des2);
 	u32 rdes3 = le32_to_cpu(p->des3);
 	int message_type;
 	int ret = good_frame;
+
+	(void)rx_all;
 
 	if (unlikely(rdes3 & RDES3_OWN))
 		return dma_own;

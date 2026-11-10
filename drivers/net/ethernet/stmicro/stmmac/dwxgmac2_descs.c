@@ -24,7 +24,7 @@ static int dwxgmac2_get_tx_status(struct stmmac_extra_stats *x,
 }
 
 static int dwxgmac2_get_rx_status(struct stmmac_extra_stats *x,
-				  struct dma_desc *p)
+				  struct dma_desc *p, bool rx_all)
 {
 	u32 rdes3 = le32_to_cpu(p->des3);
 	u32 rdes2 = le32_to_cpu(p->des2);
@@ -36,7 +36,7 @@ static int dwxgmac2_get_rx_status(struct stmmac_extra_stats *x,
 	if (likely(!(rdes3 & XGMAC_RDES3_LD)))
 		return rx_not_ls;
 	if (unlikely((rdes3 & XGMAC_RDES3_ES) && (rdes3 & XGMAC_RDES3_LD)))
-		return discard_frame;
+		return rx_all ? rx_err_frame : discard_frame;
 
 	if (rdes2 & XGMAC_RDES2_L3FM)
 		x->l3_filter_match++;

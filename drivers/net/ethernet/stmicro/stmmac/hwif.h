@@ -71,7 +71,7 @@ struct stmmac_desc_ops {
 	int (*get_rx_frame_len)(struct dma_desc *p, int rx_coe_type);
 	/* Return the reception status looking at the RDES1 */
 	int (*rx_status)(struct stmmac_extra_stats *x,
-			 struct dma_desc *p);
+			 struct dma_desc *p, bool rx_all);
 	int (*rx_extended_status)(struct stmmac_extra_stats *x,
 				  struct dma_extended_desc *p, int status);
 	/* Set tx timestamp enable bit */
@@ -194,6 +194,7 @@ struct stmmac_dma_ops {
 	void (*dma_rx_mode)(struct stmmac_priv *priv, void __iomem *ioaddr,
 			    int mode, u32 channel,
 			    int fifosz, u8 qmode);
+	void (*set_rx_all)(void __iomem *ioaddr, u32 queues, bool en);
 	void (*dma_tx_mode)(struct stmmac_priv *priv, void __iomem *ioaddr,
 			    int mode, u32 channel, int fifosz, u8 qmode);
 	/* To track extra statistic (if supported) */
@@ -257,6 +258,7 @@ struct stmmac_dma_ops {
 	stmmac_do_void_callback(__priv, dma, dump_regs, __priv, __args)
 #define stmmac_dma_rx_mode(__priv, __args...) \
 	stmmac_do_void_callback(__priv, dma, dma_rx_mode, __priv, __args)
+
 #define stmmac_dma_tx_mode(__priv, __args...) \
 	stmmac_do_void_callback(__priv, dma, dma_tx_mode, __priv, __args)
 #define stmmac_dma_diagnostic_fr(__priv, __args...) \

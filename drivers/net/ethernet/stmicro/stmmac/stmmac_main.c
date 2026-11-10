@@ -14,6 +14,7 @@
 	https://bugzilla.stlinux.com/
 *******************************************************************************/
 
+#include <linux/bitmap.h>
 #include <linux/circ_buf.h>
 #include <linux/clk.h>
 #include <linux/kernel.h>
@@ -5820,7 +5821,8 @@ read_again:
 		p = stmmac_get_rx_desc(priv, rx_q, entry);
 
 		/* read the status of the incoming frame */
-		status = stmmac_rx_status(priv, &priv->xstats, p);
+		status = stmmac_rx_status(priv, &priv->xstats, p,
+					  priv->dev->features & NETIF_F_RXALL);
 		/* check if managed by the DMA otherwise go ahead */
 		if (unlikely(status & dma_own))
 			break;
@@ -5849,6 +5851,11 @@ read_again:
 			status = stmmac_rx_extended_status(priv, &priv->xstats,
 							   &rx_q->dma_erx[entry],
 							   status);
+		}
+
+		if (status & rx_err_frame) {
+			if (!priv->hwts_rx_en)
+				rx_errors++;
 		}
 
 		if (unlikely(!error && (status & discard_frame))) {
@@ -5888,8 +5895,9 @@ read_again:
 		buf1_len = stmmac_rx_buf1_len(priv, p, status, len);
 		len += buf1_len;
 
-		/* ACS is disabled; strip manually. */
-		if (likely(!(status & rx_not_ls))) {
+		/* ACS is disabled; strip manually unless RX-FCS is requested. */
+		if (likely(!(status & rx_not_ls)) &&
+		    !(priv->dev->features & NETIF_F_RXFCS)) {
 			buf1_len -= ETH_FCS_LEN;
 			len -= ETH_FCS_LEN;
 		}
@@ -6023,7 +6031,8 @@ read_again:
 		p = stmmac_get_rx_desc(priv, rx_q, entry);
 
 		/* read the status of the incoming frame */
-		status = stmmac_rx_status(priv, &priv->xstats, p);
+		status = stmmac_rx_status(priv, &priv->xstats, p,
+					  priv->dev->features & NETIF_F_RXALL);
 		/* check if managed by the DMA otherwise go ahead */
 		if (unlikely(status & dma_own))
 			break;
@@ -6047,6 +6056,11 @@ read_again:
 			status = stmmac_rx_extended_status(priv, &priv->xstats,
 							   &rx_q->dma_erx[entry],
 							   status);
+		}
+
+		if (status & rx_err_frame) {
+			if (!priv->hwts_rx_en)
+				rx_errors++;
 		}
 
 		if (unlikely(!error && (status & discard_frame))) {
@@ -6085,8 +6099,9 @@ read_again:
 			goto next;
 		}
 
-		/* ACS is disabled; strip manually. */
-		if (likely(!(status & rx_not_ls)))
+		/* ACS is disabled; strip manually unless RX-FCS is requested. */
+		if (likely(!(status & rx_not_ls)) &&
+		    !(priv->dev->features & NETIF_F_RXFCS))
 			len -= ETH_FCS_LEN;
 
 		if (!skb) {
@@ -6205,7 +6220,7 @@ drain_data:
 		skb->protocol = eth_type_trans(skb, priv->dev);
 
 		if (unlikely(!coe) || !stmmac_has_ip_ethertype(skb) ||
-		    (status & csum_none))
+		    (status & (csum_none | rx_err_frame)))
 			skb_checksum_none_assert(skb);
 		else
 			skb->ip_summed = CHECKSUM_UNNECESSARY;
@@ -6216,7 +6231,10 @@ drain_data:
 		skb_record_rx_queue(skb, queue);
 		napi_gro_receive(&ch->rx_napi, skb);
 		rx_packets++;
-		rx_bytes += len;
+		if (priv->dev->features & NETIF_F_RXFCS)
+			rx_bytes += len > ETH_FCS_LEN ? len - ETH_FCS_LEN : 0;
+		else
+			rx_bytes += len;
 next:
 		in_progress = false;
 		skb = NULL;
@@ -6472,6 +6490,11 @@ static netdev_features_t stmmac_fix_features(struct net_device *dev,
 	if (priv->plat->rx_coe == STMMAC_RX_COE_NONE)
 		features &= ~NETIF_F_RXCSUM;
 
+	if ((features & NETIF_F_RXFCS) &&
+	    (stmmac_xdp_is_enabled(priv) ||
+	     !bitmap_empty(priv->af_xdp_zc_qps, MTL_MAX_TX_QUEUES)))
+		features &= ~NETIF_F_RXFCS;
+
 	if (!priv->plat->tx_coe)
 		features &= ~NETIF_F_CSUM_MASK;
 
@@ -6503,6 +6526,12 @@ static int stmmac_set_features(struct net_device *netdev,
 		priv->hw->rx_csum = priv->plat->rx_coe;
 	else
 		priv->hw->rx_csum = 0;
+
+	if (((features ^ netdev->features) & NETIF_F_RXALL) &&
+	    priv->hw->dma->set_rx_all)
+		priv->hw->dma->set_rx_all(priv->ioaddr,
+					  priv->plat->rx_queues_to_use,
+					  features & NETIF_F_RXALL);
 	/* No check needed because rx_coe has been set before and it will be
 	 * fixed in case of issue.
 	 */
@@ -8313,6 +8342,8 @@ static int __stmmac_dvr_probe(struct device *device,
 	}
 
 	ndev->features |= ndev->hw_features | NETIF_F_HIGHDMA;
+	if (priv->plat->core_type == DWMAC_CORE_XGMAC)
+		ndev->hw_features |= NETIF_F_RXALL | NETIF_F_RXFCS;
 	ndev->watchdog_timeo = msecs_to_jiffies(watchdog);
 #ifdef STMMAC_VLAN_TAG_USED
 	/* Both mac100 and gmac support receive VLAN tag detection */

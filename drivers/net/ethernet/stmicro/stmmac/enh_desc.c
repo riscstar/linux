@@ -195,10 +195,12 @@ static int enh_desc_get_ext_status(struct stmmac_extra_stats *x,
 }
 
 static int enh_desc_get_rx_status(struct stmmac_extra_stats *x,
-				  struct dma_desc *p)
+				  struct dma_desc *p, bool rx_all)
 {
 	u32 rdes0 = le32_to_cpu(p->des0);
 	int ret = good_frame;
+
+	(void)rx_all;
 
 	if (unlikely(rdes0 & RDES0_OWN))
 		return dma_own;
