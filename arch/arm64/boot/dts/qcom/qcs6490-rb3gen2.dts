@@ -1009,7 +1009,7 @@
 						compatible = "toshiba,tc9564-xgmac";
 						reg = <0x40000 0x8000>,
 						      <0x1070 0x4>;
-						status = "disabled";
+						//status = "disabled";
 
 						clocks = <&tc9564_clock0 TC9564_CLK_MAC0_125M>,
 							 <&tc9564_clock0 TC9564_CLK_MAC0_ALL>,
@@ -1061,6 +1061,8 @@
 								  "rx-queue-5",
 								  "rx-queue-6",
 								  "rx-queue-7";
+						/* SID comes from the iommu-map for &pcie1 */
+						iommus = <&apps_smmu 0x1c90 0x0>;
 
 						snps,tso;
 						snps,pbl = <32>;
@@ -1069,6 +1071,8 @@
 
 						snps,mtl-rx-config = <&tc9564_mtl_rx_emac0_setup>;
 						snps,mtl-tx-config = <&tc9564_mtl_tx_emac0_setup>;
+						//phy-mode = "usxgmii";
+
 						rx-fifo-depth = <32768>;
 						tx-fifo-depth = <32768>;
 

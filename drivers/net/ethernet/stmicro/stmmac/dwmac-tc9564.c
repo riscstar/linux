@@ -43,6 +43,7 @@
 #define SP_SEL_SGMII_1000M		5
 #define SP_SEL_SGMII_100M		6
 #define SP_SEL_SGMII_10M		7
+#define SP_SEL_USXGMII_10G_10G          8
 #define EMAC_PHY_INF_SEL_MASK		GENMASK(5, 4)
 #define PCS_CLK_PHY			1	/* Clock from PHY */
 #define EMAC_INV_SGM_SIG_DET		BIT(6)	/* 1 = polarity inverted */
@@ -126,6 +127,7 @@ struct tc9564_mac_speed {
 };
 
 static struct tc9564_mac_speed mac_speed[] = {
+	{ PHY_INTERFACE_MODE_USXGMII,   SPEED_10000, SP_SEL_USXGMII_10G_10G },
 	{ PHY_INTERFACE_MODE_2500BASEX,	SPEED_2500,  SP_SEL_2500BASEX },
 	{ PHY_INTERFACE_MODE_SGMII,	SPEED_1000,  SP_SEL_SGMII_1000M },
 	{ PHY_INTERFACE_MODE_SGMII,	SPEED_100,   SP_SEL_SGMII_100M },
