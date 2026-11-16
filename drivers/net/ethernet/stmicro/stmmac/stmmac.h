@@ -366,6 +366,7 @@ struct stmmac_priv {
 
 #ifdef CONFIG_DEBUG_FS
 	struct dentry *dbgfs_dir;
+	unsigned int loopback_mode;
 #endif
 
 	unsigned long state;

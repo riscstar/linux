@@ -26,6 +26,7 @@
 #include <linux/if_ether.h>
 #include <linux/crc32.h>
 #include <linux/mii.h>
+#include <linux/phy.h>
 #include <linux/if.h>
 #include <linux/if_vlan.h>
 #include <linux/dma-mapping.h>
@@ -4415,10 +4416,67 @@ err_dma_resources:
 	return ret;
 }
 
+#ifdef CONFIG_DEBUG_FS
+enum stmmac_loopback_mode {
+	STMMAC_LOOPBACK_NONE,
+	STMMAC_LOOPBACK_MAC,
+	STMMAC_LOOPBACK_PHY,
+};
+
+static int stmmac_loopback_apply(struct stmmac_priv *priv,
+				 enum stmmac_loopback_mode mode, bool enable)
+{
+	switch (mode) {
+	case STMMAC_LOOPBACK_MAC:
+		return stmmac_set_mac_loopback(priv, priv->ioaddr, enable);
+	case STMMAC_LOOPBACK_PHY:
+		if (!priv->dev->phydev)
+			return -EOPNOTSUPP;
+
+		return phy_loopback(priv->dev->phydev, enable, 0);
+	case STMMAC_LOOPBACK_NONE:
+		return 0;
+	}
+
+	return -EINVAL;
+}
+
+static int stmmac_set_loopback(struct stmmac_priv *priv,
+			       enum stmmac_loopback_mode mode)
+{
+	int ret;
+
+	if (priv->loopback_mode == mode)
+		return 0;
+
+	if (priv->loopback_mode != STMMAC_LOOPBACK_NONE) {
+		ret = stmmac_loopback_apply(priv, priv->loopback_mode, false);
+		if (ret)
+			return ret;
+
+		priv->loopback_mode = STMMAC_LOOPBACK_NONE;
+	}
+
+	if (mode == STMMAC_LOOPBACK_NONE)
+		return 0;
+
+	ret = stmmac_loopback_apply(priv, mode, true);
+	if (!ret)
+		priv->loopback_mode = mode;
+
+	return ret;
+}
+#endif
+
 static void __stmmac_release(struct net_device *dev)
 {
 	struct stmmac_priv *priv = netdev_priv(dev);
 	u8 chan;
+
+#ifdef CONFIG_DEBUG_FS
+	if (stmmac_set_loopback(priv, STMMAC_LOOPBACK_NONE))
+		netdev_warn(dev, "failed to disable loopback before stopping\n");
+#endif
 
 	/* Stop and disconnect the PHY */
 	phylink_stop(priv->phylink);
@@ -7089,6 +7147,83 @@ static int stmmac_dma_cap_show(struct seq_file *seq, void *v)
 }
 DEFINE_SHOW_ATTRIBUTE(stmmac_dma_cap);
 
+static int stmmac_loopback_show(struct seq_file *seq, void *unused)
+{
+	static const char * const modes[] = {
+		[STMMAC_LOOPBACK_NONE] = "none",
+		[STMMAC_LOOPBACK_MAC] = "mac",
+		[STMMAC_LOOPBACK_PHY] = "phy",
+	};
+	struct stmmac_priv *priv = seq->private;
+	unsigned int mode;
+
+	rtnl_lock();
+	mode = priv->loopback_mode;
+	rtnl_unlock();
+
+	seq_printf(seq, "%s\n", modes[mode]);
+	seq_puts(seq, "Available modes: none, mac, phy\n");
+
+	return 0;
+}
+
+static int stmmac_loopback_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, stmmac_loopback_show, inode->i_private);
+}
+
+static ssize_t stmmac_loopback_write(struct file *file,
+				     const char __user *user_buf,
+				     size_t count, loff_t *ppos)
+{
+	struct seq_file *seq = file->private_data;
+	struct stmmac_priv *priv = seq->private;
+	enum stmmac_loopback_mode mode;
+	char *buf;
+	int ret = 0;
+
+	if (*ppos || !count || count > 16)
+		return -EINVAL;
+
+	buf = memdup_user_nul(user_buf, count);
+	if (IS_ERR(buf))
+		return PTR_ERR(buf);
+
+	if (sysfs_streq(buf, "none"))
+		mode = STMMAC_LOOPBACK_NONE;
+	else if (sysfs_streq(buf, "mac"))
+		mode = STMMAC_LOOPBACK_MAC;
+	else if (sysfs_streq(buf, "phy"))
+		mode = STMMAC_LOOPBACK_PHY;
+	else
+		ret = -EINVAL;
+
+	if (!ret) {
+		rtnl_lock();
+		if (mode != STMMAC_LOOPBACK_NONE && !netif_running(priv->dev))
+			ret = -ENETDOWN;
+		else
+			ret = stmmac_set_loopback(priv, mode);
+		rtnl_unlock();
+	}
+
+	kfree(buf);
+	if (ret)
+		return ret;
+
+	*ppos = count;
+	return count;
+}
+
+static const struct file_operations stmmac_loopback_fops = {
+	.owner = THIS_MODULE,
+	.open = stmmac_loopback_open,
+	.read = seq_read,
+	.write = stmmac_loopback_write,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+
 /* Use network device events to rename debugfs file entries.
  */
 static int stmmac_device_event(struct notifier_block *unused,
@@ -7129,6 +7264,9 @@ static void stmmac_init_fs(struct net_device *dev)
 	/* Entry to report the DMA HW features */
 	debugfs_create_file("dma_cap", 0444, priv->dbgfs_dir, dev,
 			    &stmmac_dma_cap_fops);
+
+	debugfs_create_file("loopback", 0600, priv->dbgfs_dir, priv,
+			    &stmmac_loopback_fops);
 
 	rtnl_unlock();
 }
