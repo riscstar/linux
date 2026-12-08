@@ -244,8 +244,10 @@ static int devm_reset_register(struct device *dev, void __iomem *regs)
 	aux_data->regs = regs;
 
 	id = ida_alloc(&reset_ids, GFP_KERNEL);
-	if (id < 0)
+	if (id < 0) {
+		kfree(aux_data);
 		return dev_err_probe(dev, id, "failed to get reset id\n");
+	}
 
 	adev = __devm_auxiliary_device_create(dev, TC9564_CLK_MODNAME,
 					      TC9564_RESET_DEV_NAME,
