@@ -26,8 +26,7 @@ description:
   controlled by two registers.  Each is derived from one of the internal
   fixed-rate clocks.  A total of 21 gated clocks are implemented within
   the chip, but support for enabling and disabling only a subset of them
-  is provided at this time.  Two clocks (I2C and PCIE) are marked critical
-  to make it clear that they should never be disabled.
+  is provided at this time.
 
   The reset controller uses two other registers to control a set of 13
   resets that can be asserted or deasserted.  Here too, only a subset
