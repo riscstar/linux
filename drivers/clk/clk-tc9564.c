@@ -209,12 +209,11 @@ static struct clk_hw *gate_clock_register(struct device *dev,
 						   reg, ginit->bit, 0, NULL);
 }
 
-static void reset_adev_free(void *data)
+static void reset_adev_id_free(void *data)
 {
 	struct auxiliary_device *adev = data;
 
 	ida_free(&reset_ids, adev->id);
-	kfree(dev_get_platdata(&adev->dev));
 }
 
 /* Create the TC9564 reset auxiliary device; called by probe */
@@ -224,27 +223,24 @@ static int devm_reset_register(struct device *dev, void __iomem *regs)
 	struct auxiliary_device *adev;
 	int id;
 
-	aux_data = kzalloc_obj(*aux_data);
+	aux_data = devm_kzalloc_obj(dev, *aux_data);
 	if (!aux_data)
 		return -ENOMEM;
 	aux_data->regs = regs;
 
 	id = ida_alloc(&reset_ids, GFP_KERNEL);
-	if (id < 0) {
-		kfree(aux_data);
+	if (id < 0)
 		return dev_err_probe(dev, id, "failed to get reset id\n");
-	}
 
 	adev = __devm_auxiliary_device_create(dev, TC9564_CLK_MODNAME,
 					      TC9564_RESET_DEV_NAME,
 					      aux_data, id);
 	if (!adev) {
 		ida_free(&reset_ids, id);
-		kfree(aux_data);
 		return -ENOMEM;
 	}
 
-	return devm_add_action_or_reset(dev, reset_adev_free, adev);
+	return devm_add_action_or_reset(dev, reset_adev_id_free, adev);
 }
 
 static int tc9564_clk_probe(struct platform_device *pdev)
