@@ -31,6 +31,14 @@
  * the grandparent of the devices attached to that bus.
  */
 
+/* 23 actual IRQs; IRQ bits 22 and 23 are reserved */
+#define MSIGEN_HWIRQ_COUNT		25
+
+#define MSIGEN_MSI_OUT_EN_OFFSET	0x0000
+#define MSIGEN_MSI_MASK_CLR_OFFSET	0x000c
+#define MSI_MASK_VALUE			BIT(0)
+#define MSIGEN_INT_STS_OFFSET		0x0010
+
 /**
  * struct tc9564_msigen - Context for MSIGEN IRQ domain
  * @ioaddr:	Pointer to mapped MSIGEN memory
@@ -41,13 +49,35 @@ struct tc9564_msigen {
 	unsigned int	irq;
 };
 
-/* 23 actual IRQs; IRQ bits 22 and 23 are reserved */
-#define MSIGEN_HWIRQ_COUNT		25
+#ifdef CONFIG_SMP
+/* Mask the IRQ in case it gets redirected; it will be unmasked once handled */
+static void tc9564_irq_pre_redirect(struct irq_data *data)
+{
+	irq_gc_mask_clr_bit(data);
+}
+#endif
 
-#define MSIGEN_MSI_OUT_EN_OFFSET	0x0000
-#define MSIGEN_MSI_MASK_CLR_OFFSET	0x000c
-#define MSI_MASK_VALUE			BIT(0)
-#define MSIGEN_INT_STS_OFFSET		0x0010
+static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
+{
+	struct tc9564_msigen *msigen = gc->domain->host_data;
+
+	gc->reg_base = msigen->ioaddr;
+	gc->chip_types[0].regs.mask = MSIGEN_MSI_OUT_EN_OFFSET;
+	gc->chip_types[0].chip.irq_mask = irq_gc_mask_clr_bit;
+	gc->chip_types[0].chip.irq_unmask = irq_gc_mask_set_bit;
+#ifdef CONFIG_SMP
+	gc->chip_types[0].chip.irq_pre_redirect = tc9564_irq_pre_redirect;
+#endif
+	/* Disable all interrupts */
+	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
+
+	return 0;
+}
+
+static void tc9564_msigen_irq_chip_exit(struct irq_chip_generic *gc)
+{
+	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
+}
 
 static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 {
@@ -70,37 +100,6 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 	 * then this will cause the MSI to be regenerated.
 	 */
 	irq_reg_writel(gc, MSI_MASK_VALUE, MSIGEN_MSI_MASK_CLR_OFFSET);
-}
-
-#ifdef CONFIG_SMP
-/* Mask the IRQ in case it gets redirected; it will be unmasked once handled */
-static void tc9564_irq_pre_redirect(struct irq_data *data)
-{
-	irq_gc_mask_clr_bit(data);
-}
-#endif
-
-static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
-{
-	struct tc9564_msigen *msigen = gc->domain->host_data;
-
-	gc->reg_base = msigen->ioaddr;
-	gc->chip_types[0].regs.mask = MSIGEN_MSI_OUT_EN_OFFSET;
-	gc->chip_types[0].chip.irq_mask = irq_gc_mask_clr_bit;
-	gc->chip_types[0].chip.irq_unmask = irq_gc_mask_set_bit;
-#ifdef CONFIG_SMP
-	gc->chip_types[0].chip.irq_pre_redirect = tc9564_irq_pre_redirect;
-#endif
-
-	/* Disable all interrupts */
-	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
-
-	return 0;
-}
-
-static void tc9564_msigen_irq_chip_exit(struct irq_chip_generic *gc)
-{
-	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
 }
 
 static int tc9564_msigen_irq_domain_init(struct irq_domain *irq_domain)
