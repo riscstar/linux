@@ -72,6 +72,14 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 	irq_reg_writel(gc, MSI_MASK_VALUE, MSIGEN_MSI_MASK_CLR_OFFSET);
 }
 
+#ifdef CONFIG_SMP
+/* Mask the IRQ in case it gets redirected; it will be unmasked once handled */
+static void tc9564_irq_pre_redirect(struct irq_data *data)
+{
+	irq_gc_mask_clr_bit(data);
+}
+#endif
+
 static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
 {
 	struct tc9564_msigen *msigen = gc->domain->host_data;
@@ -80,6 +88,9 @@ static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
 	gc->chip_types[0].regs.mask = MSIGEN_MSI_OUT_EN_OFFSET;
 	gc->chip_types[0].chip.irq_mask = irq_gc_mask_clr_bit;
 	gc->chip_types[0].chip.irq_unmask = irq_gc_mask_set_bit;
+#ifdef CONFIG_SMP
+	gc->chip_types[0].chip.irq_pre_redirect = tc9564_irq_pre_redirect;
+#endif
 
 	/* Disable all interrupts */
 	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
