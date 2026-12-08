@@ -82,6 +82,7 @@ static int reset_update(struct reset_controller_dev *rcdev,
 	else
 		val &= ~mask;
 	writel(val, reg);
+	(void)readl(reg);	/* Ensure the write has reached its target */
 
 	return 0;
 }
@@ -155,7 +156,6 @@ static const struct auxiliary_device_id tc9564_reset_ids[] = {
 MODULE_DEVICE_TABLE(auxiliary, tc9564_reset_ids);
 
 static struct auxiliary_driver tc9564_reset_driver = {
-	.name = KBUILD_MODNAME,
 	.probe = tc9564_reset_probe,
 	.id_table = tc9564_reset_ids,
 };
