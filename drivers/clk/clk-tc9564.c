@@ -209,20 +209,6 @@ static struct clk_hw *gate_clock_register(struct device *dev,
 						   reg, ginit->bit, 0, NULL);
 }
 
-static struct clk_hw *
-gate_of_clk_hw_onecell_get(struct of_phandle_args *clkspec, void *data)
-{
-	struct clk_hw **gate_hws = data;
-	u32 id = clkspec->args[0];
-
-	if (id < GATE_COUNT)
-		return gate_hws[id];
-
-	pr_err("%s: invalid clock ID %u\n", __func__, id);
-
-	return ERR_PTR(-EINVAL);
-}
-
 static void reset_adev_free(void *data)
 {
 	struct auxiliary_device *adev = data;
@@ -264,12 +250,10 @@ static int devm_reset_register(struct device *dev, void __iomem *regs)
 static int tc9564_clk_probe(struct platform_device *pdev)
 {
 	struct clk_hw_onecell_data *clock_data;
+	struct clk_hw *fixed_hws[FIXED_COUNT];
 	struct device *dev = &pdev->dev;
 	const struct fixed_init *finit;
 	const struct gate_init *ginit;
-	struct clk_hw **fixed_hws;
-	struct clk_hw **gate_hws;
-	struct clk_hw **clk_hws;
 	struct clk_hw *pll_hw;
 	void __iomem *regs;
 	struct clk_hw *hw;
@@ -284,41 +268,36 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, PTR_ERR(regs),
 				     "failed to map registers\n");
 
-	clock_data = devm_kzalloc_flex(dev, *clock_data, hws, CLOCK_COUNT);
+	clock_data = devm_kzalloc_flex(dev, *clock_data, hws, GATE_COUNT);
 	if (!clock_data)
 		return -ENOMEM;
-	clock_data->num = CLOCK_COUNT;
-
-	clk_hws = &clock_data->hws[0];
+	clock_data->num = GATE_COUNT;
 
 	pll_hw = pll_register(dev);
 	if (IS_ERR(pll_hw))
 		return dev_err_probe(dev, PTR_ERR(pll_hw),
 				     "failed to register PLL\n");
-	*clk_hws++ = pll_hw;
 
-	fixed_hws = clk_hws;
 	for (i = 0, finit = &fixed_init[0]; i < FIXED_COUNT; i++, finit++) {
 		hw = fixed_clock_register(dev, pll_hw, finit);
 		if (IS_ERR(hw))
 			return dev_err_probe(dev, PTR_ERR(hw),
 					     "failed to register fixed %s\n",
 					     finit->name);
-		*clk_hws++ = hw;
+		fixed_hws[i] = hw;
 	}
 
-	gate_hws = clk_hws;
 	for (i = 0, ginit = &gate_init[0]; i < GATE_COUNT; i++, ginit++) {
 		hw = gate_clock_register(dev, fixed_hws, ginit, regs);
 		if (IS_ERR(hw))
 			return dev_err_probe(dev, PTR_ERR(hw),
 					     "failed to register gate %s\n",
 					     ginit->name);
-		*clk_hws++ = hw;
+		clock_data->hws[i] = hw;
 	}
 
-	ret = devm_of_clk_add_hw_provider(dev, gate_of_clk_hw_onecell_get,
-					  gate_hws);
+	ret = devm_of_clk_add_hw_provider(dev, of_clk_hw_onecell_get,
+					  clock_data);
 	if (ret)
 		return dev_err_probe(dev, ret,
 				     "failed to add clock provider\n");
