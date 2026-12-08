@@ -66,9 +66,8 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 		generic_handle_demux_domain_irq(irq_domain, hwirq);
 
 	/*
-	 * Clear the MSI flag. Most interrupts within TC9564 are level-high
-	 * type. If any interrupts are still asserted then clearing this flag
-	 * will cause the (edge-triggered) MSI to be regenerated.
+	 * Unmask the MSI vector.  If any interrupts are still asserted
+	 * then this will cause the MSI to be regenerated.
 	 */
 	irq_reg_writel(gc, MSI_MASK_VALUE, MSIGEN_MSI_MASK_CLR_OFFSET);
 }
