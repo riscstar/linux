@@ -6,6 +6,7 @@
 
 #include <linux/auxiliary_bus.h>
 #include <linux/bits.h>
+#include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/io.h>
 #include <linux/module.h>
@@ -136,9 +137,25 @@ static const char *clock_name_alloc(struct device *dev, const char *name)
 static struct clk_hw *pll_register(struct device *dev)
 {
 	const char *name __free(kfree) = clock_name_alloc(dev, "pll");
+	struct clk *parent;
 
 	if (!name)
 		return ERR_PTR(-ENOMEM);
+
+	/*
+	 * Since we're looking up by devicetree index, we can't be sure the
+	 * parent clock is registered yet (it might be an orphan).  If we
+	 * look up the parent clock first we can proceed safely (we'll get
+	 * -EPROBE_DEFER if it's not ready).
+	 */
+	parent = of_clk_get(dev_of_node(dev), 0);
+	if (IS_ERR(parent))
+		return ERR_CAST(parent);
+
+	/* We assume the PLL runs at 25 MHz, so make sure that's true */
+	if (clk_get_rate(parent) != 25000000)
+		return ERR_PTR(-EINVAL);
+	clk_put(parent);
 
 	return devm_clk_hw_register_fixed_factor_index(dev, name, 0, 0, 50, 1);
 }
