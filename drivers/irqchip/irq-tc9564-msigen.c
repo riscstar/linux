@@ -59,7 +59,7 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 
 	gc = irq_get_domain_generic_chip(irq_domain, 0);
 
-	chained_irq_enter(chip, desc);
+	guard_chained_irq(chip, desc);
 
 	status = irq_reg_readl(gc, MSIGEN_INT_STS_OFFSET);
 	for_each_set_bit(hwirq, &status, MSIGEN_HWIRQ_COUNT)
@@ -71,8 +71,6 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 	 * will cause the (edge-triggered) MSI to be regenerated.
 	 */
 	irq_reg_writel(gc, MSI_MASK_VALUE, MSIGEN_MSI_MASK_CLR_OFFSET);
-
-	chained_irq_exit(chip, desc);
 }
 
 static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
