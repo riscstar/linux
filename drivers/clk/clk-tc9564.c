@@ -47,6 +47,11 @@ struct gate_init {
 /* Device IDs used for auxiliary bus reset devices */
 static DEFINE_IDA(reset_ids);
 
+/*
+ * Fixed clocks are derived directly from the PLL, which runs at 1250 MHz.
+ * Each fixed clock divides the PLL rate by an integral amount.  No two
+ * fixed clocks have the same rate.
+ */
 static const struct fixed_init fixed_init[] = {
 	{ .name = "312.5MHz", .div = 4, },
 	{ .name = "250MHz", .div = 5, },
@@ -55,6 +60,12 @@ static const struct fixed_init fixed_init[] = {
 };
 #define FIXED_COUNT	ARRAY_SIZE(fixed_init)
 
+/*
+ * Each gate clock runs at a fixed rate, determined by the rate of a fixed
+ * rate parent clock.  Bits in two registers are used to enable/disable
+ * these clocks.  Gate clocks determine their parent by finding the fixed
+ * rate clock that has the desired clock rate.
+ */
 static const struct gate_init gate_init[] = {
 	[TC9564_CLK_MAC0_TX] = {
 		.name = "MAC0-TX",
@@ -217,7 +228,7 @@ static void reset_adev_id_free(void *data)
 }
 
 /* Create the TC9564 reset auxiliary device; called by probe */
-static int devm_reset_register(struct device *dev, void __iomem *regs)
+static int tc9564_reset_auxdev_create(struct device *dev, void __iomem *regs)
 {
 	struct tc9564_aux_data *aux_data;
 	struct auxiliary_device *adev;
@@ -249,8 +260,6 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 	struct clk_hw_onecell_data *clock_data;
 	struct clk_hw *fixed_hws[FIXED_COUNT];
 	struct device *dev = &pdev->dev;
-	const struct fixed_init *finit;
-	const struct gate_init *ginit;
 	struct clk_hw *pll_hw;
 	void __iomem *regs;
 	struct clk_hw *hw;
@@ -265,6 +274,7 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, PTR_ERR(regs),
 				     "failed to map registers\n");
 
+	/* Only the gate clocks are available to the "get" interface */
 	clock_data = devm_kzalloc_flex(dev, *clock_data, hws, GATE_COUNT);
 	if (!clock_data)
 		return -ENOMEM;
@@ -275,7 +285,9 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, PTR_ERR(pll_hw),
 				     "failed to register PLL\n");
 
-	for (i = 0, finit = &fixed_init[0]; i < FIXED_COUNT; i++, finit++) {
+	for (i = 0; i < FIXED_COUNT; i++) {
+		const struct fixed_init *finit = &fixed_init[i];
+
 		hw = fixed_clock_register(dev, pll_hw, finit);
 		if (IS_ERR(hw))
 			return dev_err_probe(dev, PTR_ERR(hw),
@@ -284,7 +296,9 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 		fixed_hws[i] = hw;
 	}
 
-	for (i = 0, ginit = &gate_init[0]; i < GATE_COUNT; i++, ginit++) {
+	for (i = 0; i < GATE_COUNT; i++) {
+		const struct gate_init *ginit = &gate_init[i];
+
 		hw = gate_clock_register(dev, fixed_hws, ginit, regs);
 		if (IS_ERR(hw))
 			return dev_err_probe(dev, PTR_ERR(hw),
@@ -299,7 +313,7 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, ret,
 				     "failed to add clock provider\n");
 
-	return devm_reset_register(dev, regs);
+	return tc9564_reset_auxdev_create(dev, regs);
 }
 
 static const struct of_device_id tc9564_clock_match[] = {
