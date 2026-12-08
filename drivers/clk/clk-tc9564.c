@@ -221,6 +221,7 @@ static int devm_reset_register(struct device *dev, void __iomem *regs)
 {
 	struct tc9564_aux_data *aux_data;
 	struct auxiliary_device *adev;
+	int ret;
 	int id;
 
 	aux_data = devm_kzalloc_obj(dev, *aux_data);
@@ -232,15 +233,15 @@ static int devm_reset_register(struct device *dev, void __iomem *regs)
 	if (id < 0)
 		return dev_err_probe(dev, id, "failed to get reset id\n");
 
+	ret = devm_add_action_or_reset(dev, reset_adev_id_free, adev);
+	if (ret)
+		return ret;
+
 	adev = __devm_auxiliary_device_create(dev, TC9564_CLK_MODNAME,
 					      TC9564_RESET_DEV_NAME,
 					      aux_data, id);
-	if (!adev) {
-		ida_free(&reset_ids, id);
-		return -ENOMEM;
-	}
 
-	return devm_add_action_or_reset(dev, reset_adev_id_free, adev);
+	return adev ? 0 : -ENOMEM;
 }
 
 static int tc9564_clk_probe(struct platform_device *pdev)
