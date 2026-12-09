@@ -230,7 +230,7 @@ static struct clk_hw *gate_clock_register(struct device *dev,
 
 static void reset_adev_id_free(void *data)
 {
-	unsigned int id = (unsigned int)data;
+	unsigned int id = (unsigned int)(uintptr_t)data;
 
 	ida_free(&reset_ids, id);
 }
@@ -240,6 +240,7 @@ static int tc9564_reset_auxdev_create(struct device *dev, void __iomem *regs)
 {
 	struct tc9564_aux_data *aux_data;
 	struct auxiliary_device *adev;
+	void *data;
 	int ret;
 	int id;
 
@@ -252,7 +253,8 @@ static int tc9564_reset_auxdev_create(struct device *dev, void __iomem *regs)
 	if (id < 0)
 		return dev_err_probe(dev, id, "failed to get reset id\n");
 
-	ret = devm_add_action_or_reset(dev, reset_adev_id_free, (void *)id);
+	data = (void *)(uintptr_t)id;
+	ret = devm_add_action_or_reset(dev, reset_adev_id_free, data);
 	if (ret)
 		return ret;
 
