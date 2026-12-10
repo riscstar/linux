@@ -71,6 +71,11 @@ static const struct fixed_init fixed_init[] = {
  * rate parent clock.  Bits in two registers are used to enable/disable
  * these clocks.  Gate clocks determine their parent by finding the fixed
  * rate clock that has the desired clock rate.
+ *
+ * The TC9564 chip communicates with the host via a PCIe interface, which
+ * depends on I2C for configuration.  For that reason, the PCIE and I2C
+ * clocks must remain enabled, and are registered with the CLK_IS_CRITICAL
+ * flag.
  */
 static const struct gate_init gate_init[] = {
 	[TC9564_CLK_MAC0_TX] = {
