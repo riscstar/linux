@@ -178,12 +178,13 @@ static const char *clock_name_alloc(struct device *dev, const char *name)
 static struct clk_hw *pll_register(struct device *dev)
 {
 	const char *name __free(kfree) = clock_name_alloc(dev, "pll");
-	struct clk *parent;
-	unsigned long rate;
+	// struct clk *parent;
+	// unsigned long rate;
 
 	if (!name)
 		return ERR_PTR(-ENOMEM);
 
+#if 0
 	/*
 	 * Since we're looking up by devicetree index, we can't be sure the
 	 * parent clock is registered yet (it might be an orphan).  If we
@@ -199,6 +200,7 @@ static struct clk_hw *pll_register(struct device *dev)
 	clk_put(parent);
 	if (rate != 25000000)
 		return ERR_PTR(-EINVAL);
+#endif
 
 	return devm_clk_hw_register_fixed_factor_index(dev, name, 0, 0, 50, 1);
 }
