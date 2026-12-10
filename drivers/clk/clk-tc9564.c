@@ -47,7 +47,7 @@ struct gate_init {
 	unsigned long parent_rate;
 	u8 offset;		/* Control register offset (0x0 or 0x8) */
 	u8 bit;			/* Bit in the control register (0-31) */
-	bool critical;
+	unsigned long flags;
 };
 
 /* Device IDs used for auxiliary bus reset devices */
@@ -84,14 +84,14 @@ static const struct gate_init gate_init[] = {
 		.parent_rate = 250000000,
 		.offset = CLOCK0_OFFSET,
 		.bit = 9,
-		.critical = true,
+		.flags = CLK_IS_CRITICAL,
 	},
 	[TC9564_CLK_I2C] = {
 		.name = "i2c",
 		.parent_rate = 62500000,
 		.offset = CLOCK0_OFFSET,
 		.bit = 12,
-		.critical = true,
+		.flags = CLK_IS_CRITICAL,
 	},
 	[TC9564_CLK_MAC0_RX] = {
 		.name = "MAC0-RX",
@@ -209,8 +209,8 @@ static struct clk_hw *gate_clock_register(struct device *dev,
 					  void __iomem *regs)
 {
 	const char *name __free(kfree) = clock_name_alloc(dev, ginit->name);
-	unsigned long flags = ginit->critical ? CLK_IS_CRITICAL : 0;
 	void __iomem *reg = regs + ginit->offset;
+	unsigned long flags = ginit->flags;
 	struct clk_hw *parent_hw;
 
 	if (!name)
