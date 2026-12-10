@@ -223,11 +223,8 @@ static struct clk_hw *gate_clock_register(struct device *dev,
 
 	/* Each gate clock's parent is one of the fixed rate clocks */
 	parent_hw = fixed_hw_find_by_rate(fixed_hws, ginit->parent_rate);
-	if (!parent_hw) {
-		dev_err(dev, "failed to find %lu parent\n", ginit->parent_rate);
-
+	if (!parent_hw)
 		return ERR_PTR(-EINVAL);
-	}
 
 	return devm_clk_hw_register_gate_parent_hw(dev, name, parent_hw, flags,
 						   reg, ginit->bit, 0, NULL);
