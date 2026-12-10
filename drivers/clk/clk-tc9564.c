@@ -37,6 +37,14 @@
 #define CLOCK0_OFFSET	0x0
 #define CLOCK1_OFFSET	0x8
 
+/* Fixed clock rate IDs; these index fixed_init[] and fixed_hw[] arrays */
+enum fixed_id {
+	FIXED_62_5M = 0,
+	FIXED_125M,
+	FIXED_250M,
+	FIXED_312_5M,
+};
+
 struct fixed_init {
 	const char *name;
 	unsigned int div;	/* Rate is PLL rate divided by this */
@@ -44,7 +52,7 @@ struct fixed_init {
 
 struct gate_init {
 	const char *name;
-	unsigned long parent_rate;
+	enum fixed_id fixed_parent;
 	u8 offset;		/* Control register offset (0x0 or 0x8) */
 	u8 bit;			/* Bit in the control register (0-31) */
 	unsigned long flags;
@@ -59,18 +67,29 @@ static DEFINE_IDA(reset_ids);
  * fixed clocks have the same rate.
  */
 static const struct fixed_init fixed_init[] = {
-	{ .name = "312.5MHz", .div = 4, },
-	{ .name = "250MHz", .div = 5, },
-	{ .name = "125MHz", .div = 10, },
-	{ .name = "62.5MHz", .div = 20, },
+	[FIXED_62_5M] = {
+		.name = "62.5MHz",
+		.div = 20,
+	},
+	[FIXED_125M] = {
+		.name = "125MHz",
+		.div = 10,
+	},
+	[FIXED_250M] = {
+		.name = "250MHz",
+		.div = 5,
+	},
+	[FIXED_312_5M] = {
+		.name = "312.5MHz",
+		.div = 4,
+	},
 };
 #define FIXED_COUNT	ARRAY_SIZE(fixed_init)
 
 /*
- * Each gate clock runs at a fixed rate, determined by the rate of a fixed
+ * Each gate clock runs at a fixed rate determined by the rate of its fixed
  * rate parent clock.  Bits in two registers are used to enable/disable
- * these clocks.  Gate clocks determine their parent by finding the fixed
- * rate clock that has the desired clock rate.
+ * these clocks.
  *
  * The TC9564 chip communicates with the host via a PCIe interface, which
  * depends on I2C for configuration.  For that reason, the PCIE and I2C
@@ -80,69 +99,69 @@ static const struct fixed_init fixed_init[] = {
 static const struct gate_init gate_init[] = {
 	[TC9564_CLK_MAC0_TX] = {
 		.name = "MAC0-TX",
-		.parent_rate = 312500000,
+		.fixed_parent = FIXED_312_5M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 7,
 	},
 	[TC9564_CLK_PCIE] = {
 		.name = "PCIe",
-		.parent_rate = 250000000,
+		.fixed_parent = FIXED_250M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 9,
 		.flags = CLK_IS_CRITICAL,
 	},
 	[TC9564_CLK_I2C] = {
 		.name = "i2c",
-		.parent_rate = 62500000,
+		.fixed_parent = FIXED_62_5M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 12,
 		.flags = CLK_IS_CRITICAL,
 	},
 	[TC9564_CLK_MAC0_RX] = {
 		.name = "MAC0-RX",
-		.parent_rate = 312500000,
+		.fixed_parent = FIXED_312_5M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 14,
 	},
 	[TC9564_CLK_MSIGEN] = {
 		.name = "msigen",
-		.parent_rate = 125000000,
+		.fixed_parent = FIXED_125M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 18,
 	},
 	[TC9564_CLK_MAC0_125M] = {
 		.name = "MAC0-125MHz",
-		.parent_rate = 125000000,
+		.fixed_parent = FIXED_125M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 29,
 	},
 	[TC9564_CLK_MAC0_ALL] = {
 		.name = "MAC0-ALL",
-		.parent_rate = 250000000,
+		.fixed_parent = FIXED_250M,
 		.offset = CLOCK0_OFFSET,
 		.bit = 31,
 	},
 	[TC9564_CLK_MAC1_TX] = {
 		.name = "MAC1-TX",
-		.parent_rate = 312500000,
+		.fixed_parent = FIXED_312_5M,
 		.offset = CLOCK1_OFFSET,
 		.bit = 7,
 	},
 	[TC9564_CLK_MAC1_RX] = {
 		.name = "MAC1-RX",
-		.parent_rate = 312500000,
+		.fixed_parent = FIXED_312_5M,
 		.offset = CLOCK1_OFFSET,
 		.bit = 14,
 	},
 	[TC9564_CLK_MAC1_125M] = {
 		.name = "MAC1-125MHz",
-		.parent_rate = 125000000,
+		.fixed_parent = FIXED_125M,
 		.offset = CLOCK1_OFFSET,
 		.bit = 29,
 	},
 	[TC9564_CLK_MAC1_ALL] = {
 		.name = "MAC1-ALL",
-		.parent_rate = 250000000,
+		.fixed_parent = FIXED_250M,
 		.offset = CLOCK1_OFFSET,
 		.bit = 31,
 	},
@@ -197,34 +216,17 @@ static struct clk_hw *fixed_clock_register(struct device *dev,
 							   0, 1, finit->div);
 }
 
-/* Return the clk_hw pointer for a fixed clock having the given rate */
-static struct clk_hw *fixed_hw_find_by_rate(struct clk_hw **fixed_hws,
-					    unsigned long rate)
-{
-	for (u32 i = 0; i < FIXED_COUNT; i++)
-		if (clk_hw_get_rate(fixed_hws[i]) == rate)
-			return fixed_hws[i];
-
-	return NULL;
-}
-
 static struct clk_hw *gate_clock_register(struct device *dev,
-					  struct clk_hw **fixed_hws,
 					  const struct gate_init *ginit,
+					  struct clk_hw *parent_hw,
 					  void __iomem *regs)
 {
 	const char *name __free(kfree) = clock_name_alloc(dev, ginit->name);
 	void __iomem *reg = regs + ginit->offset;
 	unsigned long flags = ginit->flags;
-	struct clk_hw *parent_hw;
 
 	if (!name)
 		return ERR_PTR(-ENOMEM);
-
-	/* Each gate clock's parent is one of the fixed rate clocks */
-	parent_hw = fixed_hw_find_by_rate(fixed_hws, ginit->parent_rate);
-	if (!parent_hw)
-		return ERR_PTR(-EINVAL);
 
 	return devm_clk_hw_register_gate_parent_hw(dev, name, parent_hw, flags,
 						   reg, ginit->bit, 0, NULL);
@@ -310,8 +312,10 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 
 	for (i = 0; i < GATE_COUNT; i++) {
 		const struct gate_init *ginit = &gate_init[i];
+		struct clk_hw *parent_hw;
 
-		hw = gate_clock_register(dev, fixed_hws, ginit, regs);
+		parent_hw = fixed_hws[ginit->fixed_parent];
+		hw = gate_clock_register(dev, ginit, parent_hw, regs);
 		if (IS_ERR(hw))
 			return dev_err_probe(dev, PTR_ERR(hw),
 					     "failed to register gate %s\n",
