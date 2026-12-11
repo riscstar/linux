@@ -167,22 +167,23 @@ static struct pci_dev *tc9564_msigen_find_pci_dev(struct device *dev)
 static int tc9564_msigen_probe(struct platform_device *pdev)
 {
 	struct irq_domain_chip_generic_info dgc_info = {
-		.name		= "tc9564-msigen",
-		.handler	= handle_level_irq,
-		.irqs_per_chip	= MSIGEN_HWIRQ_COUNT,
-		.num_ct		= 1,
-		.init		= tc9564_msigen_irq_chip_init,
-		.exit		= tc9564_msigen_irq_chip_exit,
+		.name			= "tc9564-msigen",
+		.handler		= handle_level_irq,
+		.irqs_per_chip		= MSIGEN_HWIRQ_COUNT,
+		.num_ct			= 1,
+		.irq_flags_to_set	= IRQ_LEVEL | IRQ_NOPROBE,
+		.init			= tc9564_msigen_irq_chip_init,
+		.exit			= tc9564_msigen_irq_chip_exit,
 	};
 	struct irq_domain_info info = {
-		.fwnode		= of_fwnode_handle(pdev->dev.of_node),
-		.domain_flags	= IRQ_DOMAIN_FLAG_DESTROY_GC,
-		.size		= MSIGEN_HWIRQ_COUNT,
-		.hwirq_max	= MSIGEN_HWIRQ_COUNT,
-		.ops		= &irq_generic_chip_ops,
-		.dgc_info	= &dgc_info,
-		.init		= tc9564_msigen_irq_domain_init,
-		.exit		= tc9564_msigen_irq_domain_exit,
+		.fwnode			= of_fwnode_handle(pdev->dev.of_node),
+		.domain_flags		= IRQ_DOMAIN_FLAG_DESTROY_GC,
+		.size			= MSIGEN_HWIRQ_COUNT,
+		.hwirq_max		= MSIGEN_HWIRQ_COUNT,
+		.ops			= &irq_generic_chip_ops,
+		.dgc_info		= &dgc_info,
+		.init			= tc9564_msigen_irq_domain_init,
+		.exit			= tc9564_msigen_irq_domain_exit,
 	};
 	struct device *dev = &pdev->dev;
 	struct irq_domain *irq_domain;
