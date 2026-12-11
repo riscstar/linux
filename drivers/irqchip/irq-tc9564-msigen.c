@@ -41,13 +41,13 @@
 
 /**
  * struct tc9564_msigen - Context for MSIGEN IRQ domain
- * @pdev:	Pointer PCI device this MSIGEN is associated with
+ * @pci_dev:	Pointer PCI device this MSIGEN is associated with
  * @ioaddr:	Pointer to MSIGEN registers
  * @irq_domain:	IRQ domain for events represented by an MSI interrupt
  * @irq:	IRQ number for MSIGEN
  */
 struct tc9564_msigen {
-	struct pci_dev		*pdev;
+	struct pci_dev		*pci_dev;
 	void __iomem		*ioaddr;
 	struct irq_domain	*irq_domain;
 	unsigned int		irq;
@@ -126,25 +126,25 @@ static irqreturn_t tc9564_msigen_irq_handler(int irq, void *dev_id)
 static int tc9564_msigen_irq_domain_init(struct irq_domain *irq_domain)
 {
 	struct tc9564_msigen *msigen = irq_domain->host_data;
-	struct pci_dev *pdev = msigen->pdev;
+	struct pci_dev *pci_dev = msigen->pci_dev;
 	char *name;
 	int ret;
 
-	name = devm_kasprintf(&pdev->dev, GFP_KERNEL, "msigen-%s", pci_name(pdev));
+	name = devm_kasprintf(&pci_dev->dev, GFP_KERNEL, "msigen-%s", pci_name(pci_dev));
 	if (!name)
 		return -ENOMEM;
 
-	ret = pci_alloc_irq_vectors(pdev, 1, 1, PCI_IRQ_MSI);
+	ret = pci_alloc_irq_vectors(pci_dev, 1, 1, PCI_IRQ_MSI);
 	if (ret < 0)
 		return ret;
 
 	/* The handler needs the irq_domain pointer, so initialize that now */
 	msigen->irq_domain = irq_domain;
-	msigen->irq = pci_irq_vector(pdev, 0);
+	msigen->irq = pci_irq_vector(pci_dev, 0);
 
 	ret = request_irq(msigen->irq, tc9564_msigen_irq_handler, IRQF_NO_THREAD, name, msigen);
 	if (ret)
-		pci_free_irq_vectors(pdev);
+		pci_free_irq_vectors(pci_dev);
 
 	return ret;
 }
@@ -154,7 +154,7 @@ static void tc9564_msigen_irq_domain_exit(struct irq_domain *irq_domain)
 	struct tc9564_msigen *msigen = irq_domain->host_data;
 
 	free_irq(msigen->irq, msigen);
-	pci_free_irq_vectors(msigen->pdev);
+	pci_free_irq_vectors(msigen->pci_dev);
 }
 
 /*
@@ -211,9 +211,9 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 	if (!msigen)
 		return -ENOMEM;
 
-	msigen->pdev = tc9564_msigen_find_pci_dev(dev);
-	if (IS_ERR(msigen->pdev))
-		return dev_err_probe(dev, PTR_ERR(msigen->pdev), "failed to find PCI device\n");
+	msigen->pci_dev = tc9564_msigen_find_pci_dev(dev);
+	if (IS_ERR(msigen->pci_dev))
+		return dev_err_probe(dev, PTR_ERR(msigen->pci_dev), "failed to find PCI device\n");
 
 	msigen->ioaddr = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(msigen->ioaddr))
