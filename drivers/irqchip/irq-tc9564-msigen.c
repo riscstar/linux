@@ -105,12 +105,13 @@ static irqreturn_t tc9564_msigen_irq_handler(int irq, void *dev_id)
 	struct irq_domain *irq_domain;
 	unsigned long status;
 	unsigned long hwirq;
+	bool result = false;
 
 	irq_domain = msigen->irq_domain;
 
 	status = readl(ioaddr + MSIGEN_INT_STS_OFFSET);
 	for_each_set_bit(hwirq, &status, MSIGEN_HWIRQ_COUNT)
-		generic_handle_demux_domain_irq(irq_domain, hwirq);
+		result |= generic_handle_demux_domain_irq(irq_domain, hwirq);
 
 	/*
 	 * Signal EOI to MSIGEN.  If any interrupts are still asserted
@@ -119,7 +120,7 @@ static irqreturn_t tc9564_msigen_irq_handler(int irq, void *dev_id)
 	 */
 	writel(MSI_MASK_VALUE, ioaddr + MSIGEN_MSI_MASK_CLR_OFFSET);
 
-	return status ? IRQ_HANDLED : IRQ_NONE;
+	return result ? IRQ_HANDLED : IRQ_NONE;
 }
 
 static int tc9564_msigen_irq_domain_init(struct irq_domain *irq_domain)
