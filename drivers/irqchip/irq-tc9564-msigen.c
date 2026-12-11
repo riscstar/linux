@@ -67,6 +67,12 @@ static void tc9564_irq_pre_redirect(struct irq_data *data)
 }
 #endif
 
+static void tc9564_msigen_disable(struct tc9564_msigen *msigen)
+{
+	writel(0, msigen->ioaddr + MSIGEN_MSI_OUT_EN_OFFSET);
+	writel(MSI_MASK_VALUE, msigen->ioaddr + MSIGEN_MSI_MASK_CLR_OFFSET);
+}
+
 static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
 {
 	struct tc9564_msigen *msigen = gc->domain->host_data;
@@ -80,15 +86,16 @@ static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
 	gc->chip_types[0].chip.irq_set_affinity = irq_chip_redirect_set_affinity,
 	gc->chip_types[0].chip.irq_pre_redirect = tc9564_irq_pre_redirect;
 #endif
-	/* Disable all interrupts */
-	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
+	tc9564_msigen_disable(msigen);
 
 	return 0;
 }
 
 static void tc9564_msigen_irq_chip_exit(struct irq_chip_generic *gc)
 {
-	irq_reg_writel(gc, 0, MSIGEN_MSI_OUT_EN_OFFSET);
+	struct tc9564_msigen *msigen = gc->domain->host_data;
+
+	tc9564_msigen_disable(msigen);
 }
 
 static irqreturn_t tc9564_msigen_irq_handler(int irq, void *dev_id)
