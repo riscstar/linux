@@ -41,12 +41,14 @@
 
 /**
  * struct tc9564_msigen - Context for MSIGEN IRQ domain
- * @pci_dev:	Pointer PCI device this MSIGEN is associated with
+ * @dev:	Device pointer for the platform device
+ * @pci_dev:	Pointer to PCI device this MSIGEN is associated with
  * @ioaddr:	Pointer to MSIGEN registers
  * @irq_domain:	IRQ domain for events represented by an MSI interrupt
  * @irq:	IRQ number for MSIGEN
  */
 struct tc9564_msigen {
+	struct device		*dev;
 	struct pci_dev		*pci_dev;
 	void __iomem		*ioaddr;
 	struct irq_domain	*irq_domain;
@@ -130,7 +132,7 @@ static int tc9564_msigen_irq_domain_init(struct irq_domain *irq_domain)
 	char *name;
 	int ret;
 
-	name = devm_kasprintf(&pci_dev->dev, GFP_KERNEL, "msigen-%s", pci_name(pci_dev));
+	name = devm_kasprintf(msigen->dev, GFP_KERNEL, "msigen-%s", pci_name(pci_dev));
 	if (!name)
 		return -ENOMEM;
 
@@ -210,6 +212,7 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 	msigen = devm_kzalloc(dev, sizeof(*msigen), GFP_KERNEL);
 	if (!msigen)
 		return -ENOMEM;
+	msigen->dev = dev;
 
 	msigen->pci_dev = tc9564_msigen_find_pci_dev(dev);
 	if (IS_ERR(msigen->pci_dev))
