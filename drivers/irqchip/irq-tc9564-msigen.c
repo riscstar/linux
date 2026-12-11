@@ -54,6 +54,12 @@ struct tc9564_msigen {
 };
 
 #ifdef CONFIG_SMP
+
+/* Cover for spots that dereference the pointer without checking for NULL */
+static void tc9564_irq_ack(struct irq_data *data)
+{
+}
+
 /* Mask the IRQ before redirection; it will be unmasked once handled */
 static void tc9564_irq_pre_redirect(struct irq_data *data)
 {
@@ -70,6 +76,8 @@ static int tc9564_msigen_irq_chip_init(struct irq_chip_generic *gc)
 	gc->chip_types[0].chip.irq_mask = irq_gc_mask_clr_bit;
 	gc->chip_types[0].chip.irq_unmask = irq_gc_mask_set_bit;
 #ifdef CONFIG_SMP
+	gc->chip_types[0].chip.irq_ack = tc9564_irq_ack;
+	gc->chip_types[0].chip.irq_set_affinity = irq_chip_redirect_set_affinity,
 	gc->chip_types[0].chip.irq_pre_redirect = tc9564_irq_pre_redirect;
 #endif
 	/* Disable all interrupts */
