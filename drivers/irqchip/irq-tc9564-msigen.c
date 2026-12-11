@@ -171,11 +171,13 @@ static struct pci_dev *tc9564_msigen_find_pci_dev(struct device *dev)
 
 	for (ancestor = dev->parent; ancestor; ancestor = ancestor->parent) {
 		if (dev_is_pci(ancestor)) {
+			struct pci_dev *pci_dev = to_pci_dev(ancestor);
+
 			/* We currently only support physical functions */
-			if (!dev_is_pf(ancestor))
+			if (pci_dev->is_virtfn)
 				return ERR_PTR(-EINVAL);
 
-			return to_pci_dev(ancestor);
+			return pci_dev;
 		}
 	}
 
