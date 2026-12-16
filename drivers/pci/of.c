@@ -749,21 +749,23 @@ void of_pci_remove_node(struct pci_dev *pdev)
 static bool of_pci_update_endpoint_node_ranges(struct pci_dev *pdev)
 {
 	struct device_node *np = pci_device_to_OF_node(pdev);
+	struct of_changeset *cset;
 	struct property *prop;
 	u32 *value;
 	u32 size;
-
-	prop = kzalloc_obj(*prop);
-	if (!prop)
-		return false;
+	int ret;
 
 	value = of_pci_build_prop_ranges(pdev, &size);
 	if (!value)
-		goto err_free_prop;
+		return false;
+
+	prop = kzalloc_obj(*prop);
+	if (!prop)
+		goto err_value_free;
 
 	prop->name = kstrdup("ranges", GFP_KERNEL);
 	if (!prop->name)
-		goto err_free_value;
+		goto err_prop_free;
 	prop->length = size * sizeof(u32);
 	prop->value = value;
 
@@ -771,15 +773,32 @@ static bool of_pci_update_endpoint_node_ranges(struct pci_dev *pdev)
 	while (size--)
 		cpu_to_be32s(value++);
 
-	/* of_update_property() consumes the allocated property */
-	of_update_property(np, prop);
+	cset = kzalloc_obj(*cset);
+	if (!cset)
+		goto err_prop_name_free;
+	of_changeset_init(cset);
+
+	ret = of_changeset_update_property(cset, np, prop);
+	if (ret)
+		goto err_changeset_destroy;
+
+	ret = of_changeset_apply(cset);
+	if (ret)
+		goto err_changeset_destroy;
+
+	np->data = cset;
 
 	return true;
 
-err_free_value:
-	kfree(value);
-err_free_prop:
+err_changeset_destroy:
+	of_changeset_destroy(cset);
+	kfree(cset);
+err_prop_name_free:
+	kfree(prop->name);
+err_prop_free:
 	kfree(prop);
+err_value_free:
+	kfree(value);
 
 	return false;
 }
