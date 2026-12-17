@@ -1428,6 +1428,7 @@
 };
 
 &pon_pwrkey {
+	linux,code = <KEY_WAKEUP>;
 	status = "okay";
 };
 
