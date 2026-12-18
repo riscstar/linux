@@ -3025,6 +3025,20 @@ static int tc956xmac_pci_probe(struct pci_dev *pdev,
 		goto err_out_map_failed;
 	}
 
+	{
+		// Track MMIO to the eMACs (except for MDIO traffic)
+		void __iomem *emac0 = res.tc956x_SFR_pci_base_addr + 0x40000;
+		void __iomem *emac1 = res.tc956x_SFR_pci_base_addr + 0x48000;
+
+		log_mmio_register_range(res.tc956x_SFR_pci_base_addr, 0x200000, "sfr");
+		log_mmio_register_block(emac0 + 0x200);
+		log_mmio_register_block(emac0 + 0x204);
+		log_mmio_register_block(emac0 + 0x220);
+		log_mmio_register_block(emac1 + 0x200);
+		log_mmio_register_block(emac1 + 0x204);
+		log_mmio_register_block(emac1 + 0x220);
+	}
+
 	NDBGPR_L1(&(pdev->dev), "BAR0 virtual address = %p\n", res.tc956x_BRIDGE_CFG_pci_base_addr);
 	NDBGPR_L1(&(pdev->dev), "BAR2 virtual address = %p\n", res.tc956x_SRAM_pci_base_addr);
 	NDBGPR_L1(&(pdev->dev), "BAR4 virtual address = %p\n", res.tc956x_SFR_pci_base_addr);
@@ -4728,7 +4742,7 @@ static const struct pci_device_id tc956xmac_id_table[] = {
 	{}
 };
 
-MODULE_DEVICE_TABLE(pci, tc956xmac_id_table);
+//MODULE_DEVICE_TABLE(pci, tc956xmac_id_table);
 
 static SIMPLE_DEV_PM_OPS(tc956xmac_pm_ops, tc956x_pcie_suspend, tc956x_pcie_resume);
 
