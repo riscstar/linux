@@ -15,13 +15,15 @@
 #include <trace/events/rwmmio.h>
 
 #ifdef CONFIG_TRACE_MMIO_ACCESS
-volatile void __iomem *log_mmio_blocklist[8];
+#define LOG_MMIO_MAX_RANGES 32
+
+volatile void __iomem *log_mmio_blocklist[LOG_MMIO_MAX_RANGES];
 
 struct {
 	volatile void __iomem *start;
 	volatile void __iomem *end;
 	const char *tag;
-} log_mmio_ranges[8];
+} log_mmio_ranges[LOG_MMIO_MAX_RANGES];
 
 void log_mmio_register_block(volatile void __iomem *addr)
 {
@@ -68,8 +70,8 @@ static int lookup_mmio_register(const volatile void __iomem *addr)
 			return -1;
 
 	for (i=0; i < ARRAY_SIZE(log_mmio_ranges); i++) {
-		if (log_mmio_ranges[i].start < addr &&
-		    log_mmio_ranges[i].end > addr)
+		if (log_mmio_ranges[i].start <= addr &&
+		    addr < log_mmio_ranges[i].end)
 			return i;
 	}
 
