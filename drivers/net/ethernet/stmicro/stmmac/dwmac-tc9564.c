@@ -127,6 +127,7 @@ struct tc9564_mac_speed {
 };
 
 static struct tc9564_mac_speed mac_speed[] = {
+	{ PHY_INTERFACE_MODE_10GBASER,  SPEED_10000, SP_SEL_USXGMII_10G_10G },
 	{ PHY_INTERFACE_MODE_USXGMII,   SPEED_10000, SP_SEL_USXGMII_10G_10G },
 	{ PHY_INTERFACE_MODE_2500BASEX,	SPEED_2500,  SP_SEL_2500BASEX },
 	{ PHY_INTERFACE_MODE_SGMII,	SPEED_1000,  SP_SEL_SGMII_1000M },
@@ -444,7 +445,7 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	 * Set a few additional flags and settings that are always needed for
 	 * TC9564.
 	 */
-	plat->default_an_inband = true;
+	plat->default_an_inband = (phy_interface != PHY_INTERFACE_MODE_10GBASER);
 	plat->host_dma_width = 36;
 	plat->flags |= STMMAC_FLAG_MULTI_MSI_EN;
 	for (int i = 4; i < plat->tx_queues_to_use; i++) {
