@@ -49,7 +49,8 @@ struct tc9564_function {
  * The Ethernet MACs access the PCIe subsystem via this bus.  Currently
  * we only use the first translation table entry.
  */
-#define AXI4_ENTRY_BASE(id)		((id) * AXI4_TABLE_STRIDE)
+#define AXI4_TABLE_BASE			0x800
+#define AXI4_ENTRY_BASE(id)		(AXI4_TABLE_BASE + (id) * AXI4_TABLE_STRIDE)
 #define AXI4_TABLE_ENTRY_COUNT		4
 #define AXI4_TABLE_STRIDE		0x20
 
