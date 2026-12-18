@@ -53,6 +53,11 @@
 /* Offset to the XPCS memory block, relative to the EMAC address range */
 #define DWMAC_XPCS_OFFSET		0x3a00
 
+/* SFR offsets for the EMACTL and NTEMP registers */
+#define TC9564_EMAC0CTL_OFFSET		0x1070
+#define TC9564_EMAC1CTL_OFFSET		0x1074
+#define TC9564_NTEMP_OFFSET		0x1800
+
 /* Offset to the PMATOP memory block, relative to the EMAC address range */
 #define DWMAC_PMATOP_OFFSET			0x4000
 
@@ -99,6 +104,7 @@ static const char * const tc9564_reset_names[] = {
  * @clocks:		Clock controller bulk array
  * @clock_count:	Number of valid elements in the clock array
  * @ioaddr:		Mapped control register to indiate MAC init done
+ * @ntemp:		Mapped NTEMP register
  * @res:		Structure passed to stmmac_dvr_probe()
  * @desc:		DMA descriptor data used by mac_device_info
  * @dma:		DMA operations data used by mac_device_info
@@ -111,6 +117,7 @@ struct tc9564_data {
 	u32 clock_count;
 
 	void __iomem *ioaddr;
+	void __iomem *ntemp;
 
 	/* This field is data passed to stmmac_dvr_probe() */
 	struct stmmac_resources res;
@@ -228,6 +235,9 @@ static void tc9564_mac_configure(struct tc9564_data *td,
 	val &= ~EMAC_INV_SGM_SIG_DET;
 	val = u32_replace_bits(val, PCS_CLK_PHY, EMAC_PHY_INF_SEL_MASK);
 	val = u32_replace_bits(val, sp_sel, EMAC_SP_SEL_MASK);
+	dev_info(td->dev, "EMACTL write: 0x%08x (interface=%s, speed=%d, sp_sel=%d), NTEMP=0x%08x\n",
+		 val, phy_modes(interface), speed, sp_sel,
+		 td->ntemp ? readl(td->ntemp) : 0);
 	writel(val, ioaddr);
 }
 
@@ -371,6 +381,9 @@ static void tc9564_fix_mac_speed(void *bsp_priv, phy_interface_t interface,
 {
 	struct tc9564_data *td = bsp_priv;
 
+	dev_info(td->dev, "fix_mac_speed: interface=%s speed=%d mode=%u\n",
+		 phy_modes(interface), speed, mode);
+
 	tc9564_mac_configure(td, interface, speed);
 	tc9564_pma_init(td);
 }
@@ -502,6 +515,8 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct tc9564_data *td;
+	struct resource *res;
+	resource_size_t emacctl_off;
 	int ret;
 
 	td = devm_kzalloc(dev, sizeof(*td), GFP_KERNEL);
@@ -509,10 +524,25 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	td->dev = dev;
 
-	td->ioaddr = devm_platform_ioremap_resource(pdev, 1);
+	td->ioaddr = devm_platform_get_and_ioremap_resource(pdev, 1, &res);
 	if (IS_ERR(td->ioaddr))
 		return dev_err_probe(dev, PTR_ERR(td->ioaddr),
 				     "failed to map control register\n");
+
+	emacctl_off = res->start == TC9564_EMAC1CTL_OFFSET ?
+		      TC9564_EMAC1CTL_OFFSET : TC9564_EMAC0CTL_OFFSET;
+	log_mmio_register_range(td->ioaddr, resource_size(res),
+				emacctl_off == TC9564_EMAC1CTL_OFFSET ?
+				"sfr-emacctl1" : "sfr-emacctl0");
+
+	td->ntemp = devm_ioremap(dev,
+				 res->start - emacctl_off +
+				 TC9564_NTEMP_OFFSET,
+				 sizeof(u32));
+	if (!td->ntemp)
+		dev_warn(dev, "failed to map NTEMP register\n");
+	else
+		log_mmio_register_range(td->ntemp, sizeof(u32), "sfr-ntemp");
 
 	ret = tc9564_reset_init(td);
 	if (ret)
@@ -530,6 +560,16 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 	if (ret)
 		return dev_err_probe(dev, ret,
 				     "failed to initialize stmmac resources\n");
+
+	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (res) {
+		log_mmio_register_range(td->res.addr, resource_size(res),
+					emacctl_off == TC9564_EMAC1CTL_OFFSET ?
+					"tc9564-xgmac1" : "tc9564-xgmac0");
+		log_mmio_register_block(td->res.addr + 0x200);
+		log_mmio_register_block(td->res.addr + 0x204);
+		log_mmio_register_block(td->res.addr + 0x220);
+	}
 
 	tc9564_mac_enable(td);
 
