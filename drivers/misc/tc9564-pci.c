@@ -175,6 +175,9 @@ tc9564_function_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 
 	pci_set_drvdata(pdev, function);
 
+	log_mmio_register_range(function->ioaddr, pci_resource_len(pdev, 0),
+				"bridge_cfg");
+
 	/* Do the initial translation table configuration */
 	(void)tc9564_function_translate_config(pdev);
 
