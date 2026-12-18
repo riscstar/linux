@@ -172,6 +172,7 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 	struct tc9564_msigen *msigen;
 	struct reset_control *reset;
 	struct pci_dev *pci_dev;
+	struct resource *res;
 	struct clk *clk;
 	int ret;
 
@@ -183,9 +184,12 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 	if (!msigen)
 		return -ENOMEM;
 
-	msigen->ioaddr = devm_platform_ioremap_resource(pdev, 0);
+	msigen->ioaddr = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
 	if (IS_ERR(msigen->ioaddr))
 		return dev_err_probe(dev, PTR_ERR(msigen->ioaddr), "failed to map registers\n");
+
+	log_mmio_register_range(msigen->ioaddr, resource_size(res),
+				res->start == 0xf100 ? "sfr-msigen1" : "sfr-msigen0");
 
 	clk = devm_clk_get_enabled(dev, NULL);
 	if (IS_ERR(clk))
