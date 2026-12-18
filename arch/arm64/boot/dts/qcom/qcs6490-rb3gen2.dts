@@ -343,6 +343,15 @@
 		enable-active-high;
 	};
 
+	aqr_vreg: aqr_vreg {
+		compatible = "regulator-fixed";
+		regulator-name = "aqr_vreg";
+		gpio = <&pm7250b_gpios 4 0>;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		enable-active-high;
+	};
+
 	wcn6750-pmu {
 		compatible = "qcom,wcn6750-pmu";
 		pinctrl-0 = <&bt_en>;
@@ -964,6 +973,8 @@
 			};
 		};
 
+//#define VENDOR_DRIVER
+
 		pcie@3,0 {
 			reg = <0x21800 0x0 0x0 0x0 0x0>;
 			#address-cells = <3>;
@@ -972,13 +983,25 @@
 			ranges;
 			bus-range = <0x5 0xff>;
 
-			dev@0,0 {
-				compatible = "pci1179,0220";
+			qps615: dev@0,0 {
 				reg = <0x50000 0x0 0x0 0x0 0x0>;
 				#address-cells = <3>;
 				#size-cells = <2>;
 				ranges;	/* Ranges will be updated dynamically */
 
+#ifdef VENDOR_DRIVER
+				// Hacks for vendor driver
+				interrupts-extended = <&tlmm 141 IRQ_TYPE_EDGE_FALLING>;
+				interrupt-names = "wol_irq";
+				phy-supply = <&aqr_vreg>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&aqr_irq_pin>;
+				phy-reset-gpios = <&qps615 0 GPIO_ACTIVE_LOW>;
+				reset-deassert-us = <221000>;
+				gpio-controller;
+				#gpio-cells = <2>;
+#else
+				compatible = "pci1179,0220";
 				pci-ep-bus@4 {
 					compatible = "simple-bus";
 					#address-cells = <1>;
@@ -1009,7 +1032,6 @@
 						compatible = "toshiba,tc9564-xgmac";
 						reg = <0x40000 0x8000>,
 						      <0x1070 0x4>;
-						//status = "disabled";
 
 						clocks = <&tc9564_clock0 TC9564_CLK_MAC0_125M>,
 							 <&tc9564_clock0 TC9564_CLK_MAC0_ALL>,
@@ -1072,6 +1094,7 @@
 						snps,mtl-rx-config = <&tc9564_mtl_rx_emac0_setup>;
 						snps,mtl-tx-config = <&tc9564_mtl_tx_emac0_setup>;
 						//phy-mode = "usxgmii";
+						phy-mode = "10gbase-r";
 
 						rx-fifo-depth = <32768>;
 						tx-fifo-depth = <32768>;
@@ -1128,15 +1151,26 @@
 						};
 					};
 				};
+#endif
 			};
 
 			dev@0,1 {
-				compatible = "pci1179,0220";
 				reg = <0x50100 0x0 0x0 0x0 0x0>;
 				#address-cells = <3>;
 				#size-cells = <2>;
 				ranges;	/* Ranges will be updated dynamically */
 
+#ifdef VENDOR_DRIVER
+				// Hacks for vendor driver
+				interrupts-extended = <&tlmm 101 IRQ_TYPE_EDGE_FALLING>;
+				interrupt-names = "wol_irq";
+				phy-supply = <&qep_1p8>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&qep_irq_pin>;
+				phy-reset-gpios = <&qps615 1 GPIO_ACTIVE_LOW>;
+				reset-deassert-us = <20000>;
+#else
+				compatible = "pci1179,0220";
 				pci-ep-bus@4 {
 					compatible = "simple-bus";
 					#address-cells = <1>;
@@ -1306,6 +1340,7 @@
 						};
 					};
 				};
+#endif
 			};
 		};
 	};
@@ -1900,6 +1935,13 @@
 
 	usb_hub_reset_state: usb-hub-reset-state {
 		pins = "gpio162";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	aqr_irq_pin: aqr-irq-state {
+		pins = "gpio141";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
