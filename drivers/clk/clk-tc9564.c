@@ -261,6 +261,7 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 	struct clk_hw *fixed_hws[FIXED_COUNT];
 	struct device *dev = &pdev->dev;
 	struct clk_hw *pll_hw;
+	struct resource *res;
 	void __iomem *regs;
 	struct clk_hw *hw;
 	int ret;
@@ -269,10 +270,13 @@ static int tc9564_clk_probe(struct platform_device *pdev)
 	if (!dev_of_node(dev))
 		return dev_err_probe(dev, -EINVAL, "no devicetree node\n");
 
-	regs = devm_platform_ioremap_resource(pdev, 0);
+	regs = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
 	if (IS_ERR(regs))
 		return dev_err_probe(dev, PTR_ERR(regs),
 				     "failed to map registers\n");
+
+	/* This mapping is shared with the reset controller */
+	log_mmio_register_range(regs, resource_size(res), "sfr-clock");
 
 	/* Only the gate clocks are available to the "get" interface */
 	clock_data = devm_kzalloc_flex(dev, *clock_data, hws, GATE_COUNT);
