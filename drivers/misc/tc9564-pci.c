@@ -201,7 +201,7 @@ static const struct pci_device_id tc9564_function_id_table[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_TOSHIBA, 0x0220), },
 	{ },
 };
-MODULE_DEVICE_TABLE(pci, tc9564_function_id_table);
+//MODULE_DEVICE_TABLE(pci, tc9564_function_id_table);
 
 static int tc9564_resume_noirq(struct device *dev)
 {
