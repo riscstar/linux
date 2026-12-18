@@ -669,6 +669,14 @@ static int xpcs_validate(struct phylink_pcs *pcs, unsigned long *supported,
 	if (!compat)
 		return -EINVAL;
 
+	/*
+	 * If the PHY is doing rate matching, the media-side speeds are
+	 * determined by the PHY, not by the PCS's interface mode. Do not
+	 * restrict the supported link modes to the PCS's native features.
+	 */
+	if (state->rate_matching != RATE_MATCH_NONE)
+		return 0;
+
 	/* Populate the supported link modes for this PHY interface type.
 	 * FIXME: what about the port modes and autoneg bit? This masks
 	 * all those away.
